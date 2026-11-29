@@ -9,11 +9,12 @@ namespace Sagara.Core.Google.Tests.Chat;
 public class GoogleChatServiceEnqueueTests
 {
     private const string RelaySpaceAlias = "alerts";
-    private const string ApiToken = "test-relay-token";
+    private const string ClientId = "test-client-id.access";
+    private const string ClientSecret = "test-client-secret";
     private const string AcceptedResponse = """{"space":"alerts","id":42,"queuePosition":3,"duplicate":false}""";
 
     [Fact]
-    public async Task EnqueueMessageAsync_PostsToRelaySendWithBearerToken()
+    public async Task EnqueueMessageAsync_PostsToRelaySendWithCloudflareAccessServiceToken()
     {
         var handler = new CapturingHttpMessageHandler(HttpStatusCode.Accepted, AcceptedResponse);
         var service = CreateService(handler);
@@ -22,9 +23,9 @@ public class GoogleChatServiceEnqueueTests
 
         Assert.Equal(HttpMethod.Post, handler.Method);
         Assert.Equal(new Uri("https://relay.example.com/send"), handler.RequestUri);
-        Assert.NotNull(handler.Authorization);
-        Assert.Equal("Bearer", handler.Authorization.Scheme);
-        Assert.Equal(ApiToken, handler.Authorization.Parameter);
+        Assert.Equal(ClientId, handler.Headers["CF-Access-Client-Id"]);
+        Assert.Equal(ClientSecret, handler.Headers["CF-Access-Client-Secret"]);
+        Assert.Null(handler.Authorization);
     }
 
     [Theory]
@@ -181,7 +182,7 @@ public class GoogleChatServiceEnqueueTests
         var logEntry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, logEntry.LogLevel);
         Assert.Contains("Request to Google Chat throttling relay failed", logEntry.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(ApiToken, logEntry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ClientSecret, logEntry.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -346,7 +347,12 @@ public class GoogleChatServiceEnqueueTests
     private static GoogleChatServiceOptions CreateOptions(string baseAddress = "https://relay.example.com")
         => new()
         {
-            Relay = new GoogleChatRelayOptions { BaseAddress = new Uri(baseAddress), ApiToken = ApiToken },
+            Relay = new GoogleChatRelayOptions
+            {
+                BaseAddress = new Uri(baseAddress),
+                CloudflareAccessClientId = ClientId,
+                CloudflareAccessClientSecret = ClientSecret,
+            },
         };
 
     private static GoogleChatService CreateService(HttpMessageHandler handler, ILogger<GoogleChatService>? logger = null, GoogleChatServiceOptions? options = null)

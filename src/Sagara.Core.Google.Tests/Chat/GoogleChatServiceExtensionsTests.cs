@@ -44,14 +44,20 @@ public class GoogleChatServiceExtensionsTests
         {
             o.MentionStyle = GoogleChatMentionStyle.Email;
             o.ConvertBodyToClassicMarkup = false;
-            o.Relay = new GoogleChatRelayOptions { BaseAddress = new Uri("https://relay.example.com"), ApiToken = "token" };
+            o.Relay = new GoogleChatRelayOptions
+            {
+                BaseAddress = new Uri("https://relay.example.com"),
+                CloudflareAccessClientId = "client-id",
+                CloudflareAccessClientSecret = "secret",
+            };
         }));
 
         Assert.Equal(GoogleChatMentionStyle.Email, options.MentionStyle);
         Assert.False(options.ConvertBodyToClassicMarkup);
         Assert.NotNull(options.Relay);
         Assert.Equal(new Uri("https://relay.example.com"), options.Relay.BaseAddress);
-        Assert.Equal("token", options.Relay.ApiToken);
+        Assert.Equal("client-id", options.Relay.CloudflareAccessClientId);
+        Assert.Equal("secret", options.Relay.CloudflareAccessClientSecret);
     }
 
     [Fact]
@@ -62,7 +68,8 @@ public class GoogleChatServiceExtensionsTests
             ["GoogleChat:MentionStyle"] = "Email",
             ["GoogleChat:ConvertBodyToClassicMarkup"] = "false",
             ["GoogleChat:Relay:BaseAddress"] = "https://relay.example.com",
-            ["GoogleChat:Relay:ApiToken"] = "token-from-config",
+            ["GoogleChat:Relay:CloudflareAccessClientId"] = "client-id-from-config",
+            ["GoogleChat:Relay:CloudflareAccessClientSecret"] = "secret-from-config",
         });
 
         var options = ResolveOptions(services => services.AddGoogleChatService(configuration.GetSection("GoogleChat")));
@@ -71,7 +78,8 @@ public class GoogleChatServiceExtensionsTests
         Assert.False(options.ConvertBodyToClassicMarkup);
         Assert.NotNull(options.Relay);
         Assert.Equal(new Uri("https://relay.example.com"), options.Relay.BaseAddress);
-        Assert.Equal("token-from-config", options.Relay.ApiToken);
+        Assert.Equal("client-id-from-config", options.Relay.CloudflareAccessClientId);
+        Assert.Equal("secret-from-config", options.Relay.CloudflareAccessClientSecret);
     }
 
     [Fact]
@@ -91,19 +99,20 @@ public class GoogleChatServiceExtensionsTests
         {
             ["GoogleChat:MentionStyle"] = "Email",
             ["GoogleChat:Relay:BaseAddress"] = "https://relay.example.com",
+            ["GoogleChat:Relay:CloudflareAccessClientId"] = "client-id",
         });
 
-        // The token is supplied in code, e.g. from a secret store.
+        // The secret is supplied in code, e.g. from a secret store.
         var options = ResolveOptions(services => services.AddGoogleChatService(
             configuration.GetSection("GoogleChat"),
             o =>
             {
                 o.MentionStyle = GoogleChatMentionStyle.Id;
-                o.Relay!.ApiToken = "token-from-code";
+                o.Relay!.CloudflareAccessClientSecret = "secret-from-code";
             }));
 
         Assert.Equal(GoogleChatMentionStyle.Id, options.MentionStyle);
-        Assert.Equal("token-from-code", options.Relay!.ApiToken);
+        Assert.Equal("secret-from-code", options.Relay!.CloudflareAccessClientSecret);
     }
 
     [Fact]
@@ -112,7 +121,8 @@ public class GoogleChatServiceExtensionsTests
         var configuration = BuildConfiguration(new()
         {
             ["Notifications:GoogleChat:Relay:BaseAddress"] = "https://relay.example.com",
-            ["Notifications:GoogleChat:Relay:ApiToken"] = "token-from-path",
+            ["Notifications:GoogleChat:Relay:CloudflareAccessClientId"] = "client-id-from-path",
+            ["Notifications:GoogleChat:Relay:CloudflareAccessClientSecret"] = "secret-from-path",
         });
 
         var options = ResolveOptions(services =>
@@ -121,7 +131,8 @@ public class GoogleChatServiceExtensionsTests
             services.AddGoogleChatService("Notifications:GoogleChat");
         });
 
-        Assert.Equal("token-from-path", options.Relay!.ApiToken);
+        Assert.Equal("client-id-from-path", options.Relay!.CloudflareAccessClientId);
+        Assert.Equal("secret-from-path", options.Relay.CloudflareAccessClientSecret);
     }
 
     [Fact]
@@ -157,7 +168,11 @@ public class GoogleChatServiceExtensionsTests
     [Fact]
     public void AddGoogleChatService_RelayWithoutBaseAddress_FailsValidation()
     {
-        var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions { ApiToken = "token" });
+        var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions
+        {
+            CloudflareAccessClientId = "client-id",
+            CloudflareAccessClientSecret = "secret",
+        });
 
         Assert.Contains("Relay.BaseAddress is required", ex.Message, StringComparison.Ordinal);
     }
@@ -170,7 +185,8 @@ public class GoogleChatServiceExtensionsTests
         var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions
         {
             BaseAddress = new Uri(baseAddress, UriKind.RelativeOrAbsolute),
-            ApiToken = "token",
+            CloudflareAccessClientId = "client-id",
+            CloudflareAccessClientSecret = "secret",
         });
 
         Assert.Contains("Relay.BaseAddress must be an absolute https URI", ex.Message, StringComparison.Ordinal);
@@ -180,15 +196,34 @@ public class GoogleChatServiceExtensionsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void AddGoogleChatService_RelayWithoutApiToken_FailsValidation(string? apiToken)
+    public void AddGoogleChatService_RelayWithoutCloudflareAccessClientId_FailsValidation(string? clientId)
     {
         var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions
         {
             BaseAddress = new Uri("https://relay.example.com"),
-            ApiToken = apiToken,
+            CloudflareAccessClientId = clientId,
+            CloudflareAccessClientSecret = "secret",
         });
 
-        Assert.Contains("Relay.ApiToken is required", ex.Message, StringComparison.Ordinal);
+        var failure = Assert.Single(ex.Failures);
+        Assert.Contains("Relay.CloudflareAccessClientId is required", failure, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AddGoogleChatService_RelayWithoutCloudflareAccessClientSecret_FailsValidation(string? clientSecret)
+    {
+        var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions
+        {
+            BaseAddress = new Uri("https://relay.example.com"),
+            CloudflareAccessClientId = "client-id",
+            CloudflareAccessClientSecret = clientSecret,
+        });
+
+        var failure = Assert.Single(ex.Failures);
+        Assert.Contains("Relay.CloudflareAccessClientSecret is required", failure, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,7 +231,7 @@ public class GoogleChatServiceExtensionsTests
     {
         var ex = AssertValidationFails(o => o.Relay = new GoogleChatRelayOptions());
 
-        Assert.Equal(2, ex.Failures.Count());
+        Assert.Equal(3, ex.Failures.Count());
     }
 
     [Fact]

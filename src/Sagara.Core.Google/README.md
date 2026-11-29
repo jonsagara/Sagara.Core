@@ -40,9 +40,14 @@ services.AddGoogleChatService("GoogleChat");
 }
 ```
 
-Keep the relay's API token out of `appsettings.json`. Put it in user-secrets locally
-(`dotnet user-secrets set "GoogleChat:Relay:ApiToken" "..."`) and in the `GoogleChat__Relay__ApiToken` environment
-variable or a secret store in production. Both are merged into the same configuration section automatically.
+The relay sits behind Cloudflare Access. `EnqueueMessageAsync` authenticates with an Access service token, sending
+`Relay.CloudflareAccessClientId` and `Relay.CloudflareAccessClientSecret` in the `CF-Access-Client-Id` and
+`CF-Access-Client-Secret` headers. Those headers go only on relay requests, never on requests to Google.
+
+Keep the client secret out of `appsettings.json`. Put it in user-secrets locally
+(`dotnet user-secrets set "GoogleChat:Relay:CloudflareAccessClientSecret" "..."`) and in the
+`GoogleChat__Relay__CloudflareAccessClientSecret` environment variable or a secret store in production. Both are
+merged into the same configuration section automatically.
 
 Options are validated when they're first resolved. In hosted apps (ASP.NET Core, Generic Host) that happens at
 startup via `ValidateOnStart`. In console apps without a host, the `OptionsValidationException` is thrown the first

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -19,6 +18,9 @@ namespace Sagara.Core.Google.Chat;
 /// </summary>
 public sealed class GoogleChatService
 {
+    private const string CloudflareAccessClientIdHeader = "CF-Access-Client-Id";
+    private const string CloudflareAccessClientSecretHeader = "CF-Access-Client-Secret";
+
     private static readonly JsonSerializerOptions _jsonSerializerOptions = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -551,10 +553,10 @@ public sealed class GoogleChatService
         }
     }
 
-    private (Uri SendUri, string ApiToken) GetRelayEndpoint()
+    private (Uri SendUri, string ClientId, string ClientSecret) GetRelayEndpoint()
     {
-        // The validator guarantees both values are present whenever Relay is set; Relay itself is optional.
-        if (_options.Relay is not { BaseAddress: { } baseAddress, ApiToken: { } apiToken })
+        // The validator guarantees all values are present whenever Relay is set; Relay itself is optional.
+        if (_options.Relay is not { BaseAddress: { } baseAddress, CloudflareAccessClientId: { } clientId, CloudflareAccessClientSecret: { } clientSecret })
         {
             throw new InvalidOperationException($"The Google Chat throttling relay is not configured. Set {nameof(GoogleChatServiceOptions)}.{nameof(GoogleChatServiceOptions.Relay)} to use EnqueueMessageAsync.");
         }
@@ -565,7 +567,7 @@ public sealed class GoogleChatService
             ? baseAddress
             : new Uri($"{baseAddress.AbsoluteUri}/");
 
-        return (new Uri(baseWithSlash, "send"), apiToken);
+        return (new Uri(baseWithSlash, "send"), clientId, clientSecret);
     }
 
     private async Task<GoogleChatEnqueueResult> EnqueueCoreAsync(
@@ -578,7 +580,7 @@ public sealed class GoogleChatService
         CancellationToken cancellationToken)
     {
         // Configuration and argument errors are thrown, not swallowed: they're bugs, not transient failures.
-        var (sendUri, apiToken) = GetRelayEndpoint();
+        var (sendUri, clientId, clientSecret) = GetRelayEndpoint();
         ValidateEnqueueOptions(enqueueOptions);
 
         try
@@ -595,13 +597,15 @@ public sealed class GoogleChatService
                 IdempotencyKey = enqueueOptions?.IdempotencyKey,
             };
 
-            // The bearer token goes on this request only. Never put it in HttpClient.DefaultRequestHeaders: this
-            //   same client posts directly to Google in SendMessageAsync, and the token would leak there.
+            // The Cloudflare Access service token goes on this request only. Never put it in
+            //   HttpClient.DefaultRequestHeaders: this same client posts directly to Google in SendMessageAsync,
+            //   and the token would leak there.
             using var request = new HttpRequestMessage(HttpMethod.Post, sendUri)
             {
                 Content = JsonContent.Create(payload, options: _jsonSerializerOptions),
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+            request.Headers.Add(CloudflareAccessClientIdHeader, clientId);
+            request.Headers.Add(CloudflareAccessClientSecretHeader, clientSecret);
 
             using var response = await _httpClient
                 .SendAsync(request, cancellationToken)

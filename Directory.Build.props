@@ -13,7 +13,7 @@
 		-->
 		<VersionPrefix>7.0.0</VersionPrefix>
 		<PrereleaseLabel>preview</PrereleaseLabel>
-		<PreviewNumber>2</PreviewNumber>
+		<PreviewNumber>3</PreviewNumber>
 
 		<!-- NuGet -->
 		<Authors>Jon Sagara</Authors>
