@@ -326,18 +326,25 @@ public class GoogleChatServiceTests
     }
 
     [Fact]
-    public async Task SendMessageAsync_RelayConfigured_DoesNotSendRelayAuthorizationHeaderToGoogle()
+    public async Task SendMessageAsync_RelayConfigured_DoesNotSendRelayCredentialsToGoogle()
     {
         var handler = new CapturingHttpMessageHandler(HttpStatusCode.OK);
         var service = CreateService(handler, options: new GoogleChatServiceOptions
         {
-            Relay = new GoogleChatRelayOptions { BaseAddress = new Uri("https://relay.example.com"), ApiToken = "secret-token" },
+            Relay = new GoogleChatRelayOptions
+            {
+                BaseAddress = new Uri("https://relay.example.com"),
+                CloudflareAccessClientId = "client-id.access",
+                CloudflareAccessClientSecret = "secret",
+            },
         });
 
         await service.SendMessageAsync(WebhookUrl, "hello", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(new Uri(WebhookUrl), handler.RequestUri);
         Assert.Null(handler.Authorization);
+        Assert.DoesNotContain("CF-Access-Client-Id", handler.Headers.Keys);
+        Assert.DoesNotContain("CF-Access-Client-Secret", handler.Headers.Keys);
     }
 
     private static GoogleChatService CreateService(HttpMessageHandler handler, ILogger<GoogleChatService>? logger = null, GoogleChatServiceOptions? options = null)

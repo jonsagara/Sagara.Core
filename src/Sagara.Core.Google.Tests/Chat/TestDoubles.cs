@@ -34,11 +34,18 @@ internal sealed class CapturingHttpMessageHandler(
 
     public AuthenticationHeaderValue? Authorization { get; private set; }
 
+    public Dictionary<string, string> Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Method = request.Method;
         RequestUri = request.RequestUri;
         Authorization = request.Headers.Authorization;
+        Headers.Clear();
+        foreach (var (name, values) in request.Headers)
+        {
+            Headers[name] = string.Join(",", values);
+        }
         _requestBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();

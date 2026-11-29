@@ -3,9 +3,10 @@ namespace Sagara.Core.Google.Chat;
 /// <summary>
 /// Connection settings for the Google Chat throttling relay: a service that queues messages per Google Chat
 /// space and forwards them to Google no faster than Google Workspace's limit of one message per second per space.
+/// The relay sits behind Cloudflare Access, and requests authenticate with an Access service token.
 /// </summary>
 /// <remarks>
-/// Both properties are required when the relay is configured. They are validated when the options are first
+/// All properties are required when the relay is configured. They are validated when the options are first
 /// resolved (at host startup, for hosted apps), not here, so that they can be bound from configuration.
 /// </remarks>
 public sealed class GoogleChatRelayOptions
@@ -16,8 +17,15 @@ public sealed class GoogleChatRelayOptions
     public Uri? BaseAddress { get; set; }
 
     /// <summary>
-    /// The bearer token sent to the relay in the <c>Authorization</c> header. Treat this as a secret: keep it in
-    /// user-secrets, environment variables, or a secret store rather than in <c>appsettings.json</c>.
+    /// The Client ID of the Cloudflare Access service token, sent to the relay in the <c>CF-Access-Client-Id</c>
+    /// header.
     /// </summary>
-    public string? ApiToken { get; set; }
+    public string? CloudflareAccessClientId { get; set; }
+
+    /// <summary>
+    /// The Client Secret of the Cloudflare Access service token, sent to the relay in the
+    /// <c>CF-Access-Client-Secret</c> header. Treat this as a secret: keep it in user-secrets, environment
+    /// variables, or a secret store rather than in <c>appsettings.json</c>.
+    /// </summary>
+    public string? CloudflareAccessClientSecret { get; set; }
 }

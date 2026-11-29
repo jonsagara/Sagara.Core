@@ -34,9 +34,14 @@ internal sealed class GoogleChatServiceOptionsValidator : IValidateOptions<Googl
                 failures.Add($"{relayPrefix}{nameof(GoogleChatRelayOptions.BaseAddress)} must be an absolute https URI.");
             }
 
-            if (string.IsNullOrWhiteSpace(relay.ApiToken))
+            if (string.IsNullOrWhiteSpace(relay.CloudflareAccessClientId))
             {
-                failures.Add($"{relayPrefix}{nameof(GoogleChatRelayOptions.ApiToken)} is required when {nameof(GoogleChatServiceOptions.Relay)} is configured.");
+                failures.Add($"{relayPrefix}{nameof(GoogleChatRelayOptions.CloudflareAccessClientId)} is required when {nameof(GoogleChatServiceOptions.Relay)} is configured.");
+            }
+
+            if (string.IsNullOrWhiteSpace(relay.CloudflareAccessClientSecret))
+            {
+                failures.Add($"{relayPrefix}{nameof(GoogleChatRelayOptions.CloudflareAccessClientSecret)} is required when {nameof(GoogleChatServiceOptions.Relay)} is configured.");
             }
         }
 
