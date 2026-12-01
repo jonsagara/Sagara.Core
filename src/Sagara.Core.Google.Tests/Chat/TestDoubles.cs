@@ -19,6 +19,23 @@ internal sealed class RecordingLogger<T> : ILogger<T>
 }
 
 /// <summary>
+/// Returns a new <see cref="HttpClient"/> over <paramref name="handler"/> for each call, like the real factory, and
+/// records the requested client names.
+/// </summary>
+internal sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+{
+    public List<string> RequestedNames { get; } = [];
+
+    public HttpClient CreateClient(string name)
+    {
+        RequestedNames.Add(name);
+
+        // Don't dispose the shared handler along with the client.
+        return new HttpClient(handler, disposeHandler: false);
+    }
+}
+
+/// <summary>
 /// Captures the last request and returns a canned response, or throws <paramref name="exceptionToThrow"/> if set.
 /// </summary>
 internal sealed class CapturingHttpMessageHandler(

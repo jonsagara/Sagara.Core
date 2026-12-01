@@ -344,6 +344,20 @@ public class GoogleChatServiceEnqueueTests
         Assert.True(result.Succeeded);
     }
 
+    [Fact]
+    public async Task EnqueueMessageAsync_RequestsNamedClientFromFactoryOnEachCall()
+    {
+        var handler = new CapturingHttpMessageHandler(HttpStatusCode.Accepted, AcceptedResponse);
+        var factory = new StubHttpClientFactory(handler);
+        var service = new GoogleChatService(factory, NullLogger<GoogleChatService>.Instance, Options.Create(CreateOptions()));
+
+        await service.EnqueueMessageAsync(RelaySpaceAlias, "one", cancellationToken: TestContext.Current.CancellationToken);
+        await service.EnqueueMessageAsync(RelaySpaceAlias, "two", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([GoogleChatService.HttpClientName, GoogleChatService.HttpClientName], factory.RequestedNames);
+        Assert.Equal(new Uri("https://relay.example.com/send"), handler.RequestUri);
+    }
+
     private static GoogleChatServiceOptions CreateOptions(string baseAddress = "https://relay.example.com")
         => new()
         {
@@ -356,5 +370,5 @@ public class GoogleChatServiceEnqueueTests
         };
 
     private static GoogleChatService CreateService(HttpMessageHandler handler, ILogger<GoogleChatService>? logger = null, GoogleChatServiceOptions? options = null)
-        => new(new HttpClient(handler), logger ?? NullLogger<GoogleChatService>.Instance, Options.Create(options ?? CreateOptions()));
+        => new(new StubHttpClientFactory(handler), logger ?? NullLogger<GoogleChatService>.Instance, Options.Create(options ?? CreateOptions()));
 }

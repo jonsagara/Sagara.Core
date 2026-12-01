@@ -347,6 +347,18 @@ public class GoogleChatServiceTests
         Assert.DoesNotContain("CF-Access-Client-Secret", handler.Headers.Keys);
     }
 
+    [Fact]
+    public async Task SendMessageAsync_RequestsNamedClientFromFactory()
+    {
+        var handler = new CapturingHttpMessageHandler(HttpStatusCode.OK);
+        var factory = new StubHttpClientFactory(handler);
+        var service = new GoogleChatService(factory, NullLogger<GoogleChatService>.Instance, Options.Create(new GoogleChatServiceOptions()));
+
+        await service.SendMessageAsync(WebhookUrl, "hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(GoogleChatService.HttpClientName, Assert.Single(factory.RequestedNames));
+    }
+
     private static GoogleChatService CreateService(HttpMessageHandler handler, ILogger<GoogleChatService>? logger = null, GoogleChatServiceOptions? options = null)
-        => new(new HttpClient(handler), logger ?? NullLogger<GoogleChatService>.Instance, Options.Create(options ?? new GoogleChatServiceOptions()));
+        => new(new StubHttpClientFactory(handler), logger ?? NullLogger<GoogleChatService>.Instance, Options.Create(options ?? new GoogleChatServiceOptions()));
 }
