@@ -7,8 +7,15 @@ Common Google API integration code that I use across many projects.
 
 ### Breaking changes in 7.0
 
-- `GoogleChatService`'s constructor now takes `IOptions<GoogleChatServiceOptions>` instead of
-  `GoogleChatServiceOptions`.
+- `GoogleChatService` is now registered as a **singleton** instead of a transient typed `HttpClient` client, so it's
+  safe to inject into other singletons and hosted services. Its constructor now takes `IHttpClientFactory` instead of
+  `HttpClient`, and `IOptions<GoogleChatServiceOptions>` instead of `GoogleChatServiceOptions`. Each request uses
+  the client named `GoogleChatService.HttpClientName`. Customize that client by name instead of with
+  `AddHttpClient<GoogleChatService>()`:
+
+  ```csharp
+  services.AddHttpClient(GoogleChatService.HttpClientName).AddStandardResilienceHandler();
+  ```
 - `GoogleChatServiceOptions` is no longer registered in DI as a plain singleton. Resolve
   `IOptions<GoogleChatServiceOptions>` instead.
 - Options are now validated when first resolved, and at host startup via `ValidateOnStart`. Invalid options throw

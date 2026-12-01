@@ -109,7 +109,10 @@ public static class GoogleChatServiceExtensions
         optionsBuilder.ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<GoogleChatServiceOptions>, GoogleChatServiceOptionsValidator>());
 
-        services.AddHttpClient<GoogleChatService>();
+        // A singleton that creates a named client per request, rather than a transient typed client, so it's safe
+        //   to inject into other singletons without capturing (and never rotating) a single HttpMessageHandler.
+        services.AddHttpClient(GoogleChatService.HttpClientName);
+        services.TryAddSingleton<GoogleChatService>();
 
         return services;
     }

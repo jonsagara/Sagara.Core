@@ -16,8 +16,19 @@ namespace Sagara.Core.Google.Chat;
 /// through the Google Chat throttling relay, which queues them to stay within Google's per-space rate limit
 /// (<c>EnqueueMessageAsync</c>).
 /// </summary>
+/// <remarks>
+/// Registered as a singleton by <c>AddGoogleChatService</c>, so it can be injected anywhere, including into other
+/// singletons and hosted services. Each request uses an <see cref="HttpClient"/> created by
+/// <see cref="IHttpClientFactory"/> under the name <see cref="HttpClientName"/>.
+/// </remarks>
 public sealed class GoogleChatService
 {
+    /// <summary>
+    /// The name of the <see cref="HttpClient"/> this service requests from <see cref="IHttpClientFactory"/>. Use it to
+    /// customize the client, e.g. <c>services.AddHttpClient(GoogleChatService.HttpClientName).AddStandardResilienceHandler()</c>.
+    /// </summary>
+    public const string HttpClientName = "Sagara.Core.Google.Chat";
+
     private const string CloudflareAccessClientIdHeader = "CF-Access-Client-Id";
     private const string CloudflareAccessClientSecretHeader = "CF-Access-Client-Secret";
 
@@ -27,17 +38,46 @@ public sealed class GoogleChatService
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<GoogleChatService> _logger;
     private readonly GoogleChatServiceOptions _options;
 
-    public GoogleChatService(HttpClient httpClient, ILogger<GoogleChatService> logger, IOptions<GoogleChatServiceOptions> options)
+    // Computed once from the options; null when no relay is configured.
+    private readonly Uri? _relaySendUri;
+    private readonly string? _relayClientId;
+    private readonly string? _relayClientSecret;
+
+    /// <summary>
+    /// Creates a <see cref="GoogleChatService"/>. Prefer registering it with <c>AddGoogleChatService</c> and
+    /// resolving it from DI.
+    /// </summary>
+    /// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> named <see cref="HttpClientName"/> for each request.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="options">The service options. They are read once, when the service is created.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public GoogleChatService(IHttpClientFactory httpClientFactory, ILogger<GoogleChatService> logger, IOptions<GoogleChatServiceOptions> options)
     {
+        Check.ThrowIfNull(httpClientFactory);
+        Check.ThrowIfNull(logger);
         Check.ThrowIfNull(options);
 
-        _httpClient = httpClient;
+        _httpClientFactory = httpClientFactory;
         _logger = logger;
         _options = options.Value;
+
+        // The validator guarantees all values are present whenever Relay is set; Relay itself is optional.
+        if (_options.Relay is { BaseAddress: { } baseAddress, CloudflareAccessClientId: { } clientId, CloudflareAccessClientSecret: { } clientSecret })
+        {
+            // Ensure a trailing slash so a base address with a path prefix keeps it when "send" is appended.
+            //   (Indexing sidesteps conflicting analyzer advice: CA1307 on net11.0 vs. CA1865 for EndsWith overloads.)
+            var baseWithSlash = baseAddress.AbsoluteUri[^1] == '/'
+                ? baseAddress
+                : new Uri($"{baseAddress.AbsoluteUri}/");
+
+            _relaySendUri = new Uri(baseWithSlash, "send");
+            _relayClientId = clientId;
+            _relayClientSecret = clientSecret;
+        }
     }
 
 
@@ -555,19 +595,12 @@ public sealed class GoogleChatService
 
     private (Uri SendUri, string ClientId, string ClientSecret) GetRelayEndpoint()
     {
-        // The validator guarantees all values are present whenever Relay is set; Relay itself is optional.
-        if (_options.Relay is not { BaseAddress: { } baseAddress, CloudflareAccessClientId: { } clientId, CloudflareAccessClientSecret: { } clientSecret })
+        if (_relaySendUri is null || _relayClientId is null || _relayClientSecret is null)
         {
             throw new InvalidOperationException($"The Google Chat throttling relay is not configured. Set {nameof(GoogleChatServiceOptions)}.{nameof(GoogleChatServiceOptions.Relay)} to use EnqueueMessageAsync.");
         }
 
-        // Ensure a trailing slash so a base address with a path prefix keeps it when "send" is appended.
-        //   (Indexing sidesteps conflicting analyzer advice: CA1307 on net11.0 vs. CA1865 for EndsWith overloads.)
-        var baseWithSlash = baseAddress.AbsoluteUri[^1] == '/'
-            ? baseAddress
-            : new Uri($"{baseAddress.AbsoluteUri}/");
-
-        return (new Uri(baseWithSlash, "send"), clientId, clientSecret);
+        return (_relaySendUri, _relayClientId, _relayClientSecret);
     }
 
     private async Task<GoogleChatEnqueueResult> EnqueueCoreAsync(
@@ -598,8 +631,8 @@ public sealed class GoogleChatService
             };
 
             // The Cloudflare Access service token goes on this request only. Never put it in
-            //   HttpClient.DefaultRequestHeaders: this same client posts directly to Google in SendMessageAsync,
-            //   and the token would leak there.
+            //   HttpClient.DefaultRequestHeaders or on the named client's configuration: that same named client
+            //   posts directly to Google in SendMessageAsync, and the token would leak there.
             using var request = new HttpRequestMessage(HttpMethod.Post, sendUri)
             {
                 Content = JsonContent.Create(payload, options: _jsonSerializerOptions),
@@ -607,7 +640,8 @@ public sealed class GoogleChatService
             request.Headers.Add(CloudflareAccessClientIdHeader, clientId);
             request.Headers.Add(CloudflareAccessClientSecretHeader, clientSecret);
 
-            using var response = await _httpClient
+            using var response = await _httpClientFactory
+                .CreateClient(HttpClientName)
                 .SendAsync(request, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -988,7 +1022,8 @@ public sealed class GoogleChatService
 
     private async Task PostMessageAsync(string webhookUrl, ChatMessagePayload payload, CancellationToken cancellationToken)
     {
-        using var response = await _httpClient
+        using var response = await _httpClientFactory
+            .CreateClient(HttpClientName)
             .PostAsJsonAsync(webhookUrl, payload, _jsonSerializerOptions, cancellationToken)
             .ConfigureAwait(false);
 

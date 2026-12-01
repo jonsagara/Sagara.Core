@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -154,7 +155,7 @@ public class GoogleChatServiceExtensionsTests
     }
 
     [Fact]
-    public void AddGoogleChatService_CalledTwice_RegistersValidatorOnce()
+    public void AddGoogleChatService_CalledTwice_RegistersValidatorAndServiceOnce()
     {
         var services = new ServiceCollection();
         services.AddGoogleChatService();
@@ -163,6 +164,58 @@ public class GoogleChatServiceExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.Single(provider.GetServices<IValidateOptions<GoogleChatServiceOptions>>());
+        Assert.Single(provider.GetServices<GoogleChatService>());
+    }
+
+    [Fact]
+    public void AddGoogleChatService_RegistersServiceAsSingleton()
+    {
+        var services = new ServiceCollection();
+        services.AddGoogleChatService();
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.Same(provider.GetRequiredService<GoogleChatService>(), provider.GetRequiredService<GoogleChatService>());
+        Assert.Same(provider.GetRequiredService<GoogleChatService>(), scope.ServiceProvider.GetRequiredService<GoogleChatService>());
+    }
+
+    [Fact]
+    public async Task AddGoogleChatService_UsesNamedClientConfiguration()
+    {
+        var handler = new CapturingHttpMessageHandler(HttpStatusCode.Accepted, """{"space":"alerts","id":1,"queuePosition":0}""");
+
+        var services = new ServiceCollection();
+        services.AddGoogleChatService(o => o.Relay = new GoogleChatRelayOptions
+        {
+            BaseAddress = new Uri("https://relay.example.com/prefix"),
+            CloudflareAccessClientId = "client-id",
+            CloudflareAccessClientSecret = "secret",
+        });
+
+        // Consumers customize the client through its name; the primary handler here stands in for e.g. a resilience handler.
+        services.AddHttpClient(GoogleChatService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+
+        using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<GoogleChatService>();
+
+        var result = await service.EnqueueMessageAsync("alerts", "hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(new Uri("https://relay.example.com/prefix/send"), handler.RequestUri);
+    }
+
+    [Fact]
+    public async Task AddGoogleChatService_NoRelay_EnqueueThrowsInvalidOperationException()
+    {
+        var services = new ServiceCollection();
+        services.AddGoogleChatService();
+
+        using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<GoogleChatService>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.EnqueueMessageAsync("alerts", "hello", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
