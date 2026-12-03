@@ -334,29 +334,29 @@ public sealed class GoogleChatService
     /// Enqueues a Markdown message with the Google Chat throttling relay, which forwards it to the target space
     /// while staying within Google's per-space rate limit.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/> or <paramref name="bodyMarkdown"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="relaySpaceAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/> or <paramref name="bodyMarkdown"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="incomingWebhookAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
     /// <exception cref="InvalidOperationException"><see cref="GoogleChatServiceOptions.Relay"/> is not configured.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <remarks>
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string bodyMarkdown,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNullOrWhiteSpace(bodyMarkdown);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: false,
             mentionUsers: null,
@@ -368,31 +368,31 @@ public sealed class GoogleChatService
     /// <summary>
     /// Enqueues a Markdown message with the Google Chat throttling relay, optionally mentioning all space members.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown.</param>
     /// <param name="mentionAllUsers">When <see langword="true"/>, appends an @all mention that notifies every member of the space.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/> or <paramref name="bodyMarkdown"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="relaySpaceAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/> or <paramref name="bodyMarkdown"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="incomingWebhookAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
     /// <exception cref="InvalidOperationException"><see cref="GoogleChatServiceOptions.Relay"/> is not configured.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <remarks>
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string bodyMarkdown,
         bool mentionAllUsers,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNullOrWhiteSpace(bodyMarkdown);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: mentionAllUsers,
             mentionUsers: null,
@@ -404,32 +404,32 @@ public sealed class GoogleChatService
     /// <summary>
     /// Enqueues a Markdown message with the Google Chat throttling relay, mentioning specific users.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown.</param>
     /// <param name="mentionUsers">The Google Workspace users to mention (notify) in the message.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/>, <paramref name="bodyMarkdown"/>, or <paramref name="mentionUsers"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="relaySpaceAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/>, <paramref name="bodyMarkdown"/>, or <paramref name="mentionUsers"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="incomingWebhookAlias"/> or <paramref name="bodyMarkdown"/> is empty or whitespace; or a key in <paramref name="enqueueOptions"/> is invalid.</exception>
     /// <exception cref="InvalidOperationException"><see cref="GoogleChatServiceOptions.Relay"/> is not configured.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <remarks>
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string bodyMarkdown,
         IReadOnlyCollection<GoogleWorkspaceUser> mentionUsers,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNullOrWhiteSpace(bodyMarkdown);
         Check.ThrowIfNull(mentionUsers);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: false,
             mentionUsers: mentionUsers,
@@ -441,15 +441,15 @@ public sealed class GoogleChatService
     /// <summary>
     /// Enqueues a message containing cards, and optionally a Markdown body, with the Google Chat throttling relay.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown. May be <see langword="null"/> or empty if <paramref name="cards"/> supplies the content.</param>
     /// <param name="cards">The cards to attach to the message.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/> or <paramref name="cards"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/> or <paramref name="cards"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="relaySpaceAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
+    /// <paramref name="incomingWebhookAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
     /// <paramref name="cards"/> are empty; or a card in <paramref name="cards"/> has no content set; or a key in
     /// <paramref name="enqueueOptions"/> is invalid.
     /// </exception>
@@ -459,18 +459,18 @@ public sealed class GoogleChatService
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string? bodyMarkdown,
         IReadOnlyCollection<GoogleChatCardV2> cards,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNull(cards);
         ValidateContentToSend(bodyMarkdown, cards);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: false,
             mentionUsers: null,
@@ -483,16 +483,16 @@ public sealed class GoogleChatService
     /// Enqueues a message containing cards, and optionally a Markdown body, with the Google Chat throttling relay,
     /// optionally mentioning all space members.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown. May be <see langword="null"/> or empty if <paramref name="cards"/> supplies the content.</param>
     /// <param name="mentionAllUsers">When <see langword="true"/>, appends an @all mention that notifies every member of the space.</param>
     /// <param name="cards">The cards to attach to the message.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/> or <paramref name="cards"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/> or <paramref name="cards"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="relaySpaceAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
+    /// <paramref name="incomingWebhookAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
     /// <paramref name="cards"/> are empty; or a card in <paramref name="cards"/> has no content set; or a key in
     /// <paramref name="enqueueOptions"/> is invalid.
     /// </exception>
@@ -502,19 +502,19 @@ public sealed class GoogleChatService
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string? bodyMarkdown,
         bool mentionAllUsers,
         IReadOnlyCollection<GoogleChatCardV2> cards,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNull(cards);
         ValidateContentToSend(bodyMarkdown, cards);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: mentionAllUsers,
             mentionUsers: null,
@@ -527,16 +527,16 @@ public sealed class GoogleChatService
     /// Enqueues a message containing cards, and optionally a Markdown body, with the Google Chat throttling relay,
     /// mentioning specific users.
     /// </summary>
-    /// <param name="relaySpaceAlias">The relay's alias for the target Google Chat space (a key in the relay's webhook map, not a webhook URL).</param>
+    /// <param name="incomingWebhookAlias">The relay's alias for the target Google Chat incoming webhook (a key in the relay's webhook map, not the webhook URL).</param>
     /// <param name="bodyMarkdown">The message body, in Markdown. May be <see langword="null"/> or empty if <paramref name="cards"/> supplies the content.</param>
     /// <param name="mentionUsers">The Google Workspace users to mention (notify) in the message.</param>
     /// <param name="cards">The cards to attach to the message.</param>
     /// <param name="enqueueOptions">Optional thread and idempotency keys.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The outcome. <see cref="GoogleChatEnqueueResult.Succeeded"/> means the relay accepted the message, not that Google delivered it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="relaySpaceAlias"/>, <paramref name="mentionUsers"/>, or <paramref name="cards"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="incomingWebhookAlias"/>, <paramref name="mentionUsers"/>, or <paramref name="cards"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="relaySpaceAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
+    /// <paramref name="incomingWebhookAlias"/> is empty or whitespace; or both <paramref name="bodyMarkdown"/> and
     /// <paramref name="cards"/> are empty; or a card in <paramref name="cards"/> has no content set; or a key in
     /// <paramref name="enqueueOptions"/> is invalid.
     /// </exception>
@@ -546,20 +546,20 @@ public sealed class GoogleChatService
     /// Other failures (HTTP errors or unhandled exceptions) are logged and returned as an unsuccessful result rather than thrown.
     /// </remarks>
     public async Task<GoogleChatEnqueueResult> EnqueueMessageAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string? bodyMarkdown,
         IReadOnlyCollection<GoogleWorkspaceUser> mentionUsers,
         IReadOnlyCollection<GoogleChatCardV2> cards,
         GoogleChatEnqueueOptions? enqueueOptions = null,
         CancellationToken cancellationToken = default)
     {
-        Check.ThrowIfNullOrWhiteSpace(relaySpaceAlias);
+        Check.ThrowIfNullOrWhiteSpace(incomingWebhookAlias);
         Check.ThrowIfNull(mentionUsers);
         Check.ThrowIfNull(cards);
         ValidateContentToSend(bodyMarkdown, cards);
 
         return await EnqueueCoreAsync(
-            relaySpaceAlias: relaySpaceAlias,
+            incomingWebhookAlias: incomingWebhookAlias,
             bodyMarkdown: bodyMarkdown,
             mentionAllUsers: false,
             mentionUsers: mentionUsers,
@@ -604,7 +604,7 @@ public sealed class GoogleChatService
     }
 
     private async Task<GoogleChatEnqueueResult> EnqueueCoreAsync(
-        string relaySpaceAlias,
+        string incomingWebhookAlias,
         string? bodyMarkdown,
         bool mentionAllUsers,
         IReadOnlyCollection<GoogleWorkspaceUser>? mentionUsers,
@@ -620,7 +620,7 @@ public sealed class GoogleChatService
         {
             var payload = new RelaySendRequestPayload
             {
-                Space = relaySpaceAlias,
+                Space = incomingWebhookAlias,
                 Message = BuildPayload(
                     bodyMarkdown: bodyMarkdown,
                     mentionAllUsers: mentionAllUsers,
@@ -661,7 +661,7 @@ public sealed class GoogleChatService
             }
 
             _logger.Error_RelayRequestFailed(
-                relaySpaceAlias: relaySpaceAlias,
+                incomingWebhookAlias: incomingWebhookAlias,
                 payloadJson: JsonSerializer.Serialize(payload, _jsonSerializerOptions),
                 statusCodeInt: (int)response.StatusCode,
                 statusCode: response.StatusCode,
@@ -686,7 +686,7 @@ public sealed class GoogleChatService
         catch (Exception ex)
         {
             // Log and return an unsuccessful result.
-            _logger.Error_RelayUnhandledException(ex, relaySpaceAlias, bodyMarkdown);
+            _logger.Error_RelayUnhandledException(ex, incomingWebhookAlias, bodyMarkdown);
 
             return new GoogleChatEnqueueResult
             {
