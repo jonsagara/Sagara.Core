@@ -359,6 +359,41 @@ public class GoogleChatServiceTests
         Assert.Equal(GoogleChatService.HttpClientName, Assert.Single(factory.RequestedNames));
     }
 
+    [Theory]
+    // A list item's wrapped line with extra indentation stays inside the item, so only the newline between
+    //   items is protected (Markdig 1.8.0 list-item indent fix).
+    [InlineData("- a\n   more\n- b", "- a<br>   more\n- b")]
+    // A marker indented 4 columns does not start an ordered list, so its newline is not protected (Markdig 1.7.0, PR #1001).
+    [InlineData("para\n    1. b", "para<br>    1. b")]
+    // Indented code that starts with a tab is still a code block, so its newlines are protected (Markdig 1.8.0, PR #1012).
+    [InlineData("\tcode\n\tline2", "\tcode\n\tline2")]
+    // A list right after a link reference definition keeps its boundary newline (Markdig 1.8.0 source-position fixes).
+    [InlineData("[a]: https://x\n- one\n- two", "[a]: https://x\n- one\n- two")]
+    public async Task SendMessageAsync_Cards_TextParagraph_ReplacesOnlyUnprotectedNewlines(string markdown, string expected)
+    {
+        var handler = new CapturingHttpMessageHandler(HttpStatusCode.OK);
+        var service = CreateService(handler);
+
+        var card = new GoogleChatCardV2(Title: "Report")
+        {
+            TextParagraphMarkdowns = [markdown],
+        };
+
+        await service.SendMessageAsync(
+            WebhookUrl,
+            bodyMarkdown: null,
+            cards: [card],
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var json = await handler.GetRequestJsonAsync();
+
+        var widget = json.GetProperty("cardsV2").EnumerateArray().First()
+            .GetProperty("card").GetProperty("sections").EnumerateArray().First()
+            .GetProperty("widgets").EnumerateArray().First().GetProperty("textParagraph");
+
+        Assert.Equal(expected, widget.GetProperty("text").GetString());
+    }
+
     private static GoogleChatService CreateService(HttpMessageHandler handler, ILogger<GoogleChatService>? logger = null, GoogleChatServiceOptions? options = null)
         => new(new StubHttpClientFactory(handler), logger ?? NullLogger<GoogleChatService>.Instance, Options.Create(options ?? new GoogleChatServiceOptions()));
 }

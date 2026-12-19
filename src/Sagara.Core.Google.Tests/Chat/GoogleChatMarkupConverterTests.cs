@@ -45,6 +45,23 @@ public class GoogleChatMarkupConverterTests
         Assert.Equal(expected, GoogleChatMarkupConverter.MarkdownToClassicMarkup(markdown));
     }
 
+    [Theory]
+    // '-' and '+' are CommonMark punctuation, so a '*' between a letter and '-' is not left-flanking and does
+    //   not open emphasis (Markdig 1.7.0, PR #981).
+    [InlineData("a*-foo-*b", "a*-foo-*b")]
+    [InlineData("-*foo*-", "-_foo_-")]
+    // An escaped backtick is literal text, and the backtick after it still opens a code span (Markdig 1.7.0, PR #1005).
+    [InlineData("\\``code`", "``code`")]
+    // A link reference definition survives an unclosed title on the next line; that line becomes a
+    //   paragraph (Markdig 1.7.0, PR #986).
+    [InlineData("[a]: https://x\n\"unclosed\n\n[a]", "\"unclosed\n\n<https://x|a>")]
+    // A setext heading can follow a paragraph made only of link reference definitions (Markdig 1.7.1).
+    [InlineData("[a]: https://x\nHeading\n===", "*Heading*")]
+    public void MarkdownToClassicMarkup_CommonMarkEdgeCases(string markdown, string expected)
+    {
+        Assert.Equal(expected, GoogleChatMarkupConverter.MarkdownToClassicMarkup(markdown));
+    }
+
     [Fact]
     public void MarkdownToClassicMarkup_FencedCodeBlock_DropsLanguageInfoString()
     {
